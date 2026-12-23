@@ -53,3 +53,36 @@ def test_code_exec_timeout(tmp_path, monkeypatch):
         "code_exec", Specialist.CODE_EXECUTION, code="while True: pass", timeout_s=2
     )
     assert log.output["exit_code"] == -1
+
+import sqlite3
+
+
+def _db_registry(tmp_path, monkeypatch):
+    monkeypatch.setattr(builtin_tools, "WORKSPACE", tmp_path.resolve())
+    conn = sqlite3.connect(tmp_path / "app.db")
+    conn.execute("CREATE TABLE users (id INTEGER, name TEXT)")
+    conn.execute("INSERT INTO users VALUES (1, 'Asha'), (2, 'Ravi')")
+    conn.commit()
+    conn.close()
+    r = ToolRegistry()
+    builtin_tools.register_db_query(r)
+    return r
+
+
+def test_db_select_works(tmp_path, monkeypatch):
+    r = _db_registry(tmp_path, monkeypatch)
+    log = r.call("db_query", Specialist.DATA_ANALYSIS, sql="SELECT * FROM users")
+    assert log.success and log.output["row_count"] == 2
+
+
+def test_db_write_blocked(tmp_path, monkeypatch):
+    r = _db_registry(tmp_path, monkeypatch)
+    log = r.call("db_query", Specialist.DATA_ANALYSIS, sql="DROP TABLE users")
+    assert not log.success and "PermissionError" in log.error
+
+
+def test_db_missing_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(builtin_tools, "WORKSPACE", tmp_path.resolve())
+    r = ToolRegistry()
+    builtin_tools.register_db_query(r)
+    assert not r.call("db_query", Specialist.DATA_ANALYSIS, sql="SELECT 1").success

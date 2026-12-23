@@ -161,3 +161,48 @@ def register_code_exec(reg: ToolRegistry) -> None:
             rate_limit_per_min=20,
         )
     )
+
+import sqlite3
+from typing import Any
+
+
+class DBQueryIn(BaseModel):
+    sql: str
+    max_rows: int = 100
+
+
+class DBQueryOut(BaseModel):
+    columns: list[str]
+    rows: list[list[Any]]
+    row_count: int
+
+
+def _db_query(i: DBQueryIn) -> dict:
+    sql = i.sql.strip().rstrip(";").strip()
+    if not sql.lower().startswith(("select", "with")) or ";" in sql:
+        raise PermissionError("Only single SELECT queries are allowed")
+    db = WORKSPACE / "app.db"
+    if not db.exists():
+        raise FileNotFoundError("workspace/app.db does not exist")
+    conn = sqlite3.connect(f"{db.as_uri()}?mode=ro", uri=True)
+    try:
+        cur = conn.execute(sql)
+        cols = [d[0] for d in cur.description]
+        rows = [list(r) for r in cur.fetchmany(min(i.max_rows, 500))]
+    finally:
+        conn.close()
+    return {"columns": cols, "rows": rows, "row_count": len(rows)}
+
+
+def register_db_query(reg: ToolRegistry) -> None:
+    reg.register(
+        ToolSpec(
+            name="db_query",
+            description="Run a read-only SELECT query on the workspace SQLite database",
+            input_model=DBQueryIn,
+            output_model=DBQueryOut,
+            func=_db_query,
+            allowed_specialists=[Specialist.DATA_ANALYSIS, Specialist.RESEARCH],
+            rate_limit_per_min=30,
+        )
+    )
