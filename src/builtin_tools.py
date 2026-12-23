@@ -70,3 +70,43 @@ def register_file_tools(reg: ToolRegistry) -> None:
             ],
         )
     )
+
+class WebSearchIn(BaseModel):
+    query: str
+    max_results: int = 5
+
+
+class SearchResult(BaseModel):
+    title: str
+    url: str
+    snippet: str
+
+
+class WebSearchOut(BaseModel):
+    results: list[SearchResult]
+
+
+def _web_search(i: WebSearchIn) -> dict:
+    from ddgs import DDGS
+
+    hits = DDGS().text(i.query, max_results=i.max_results)
+    return {
+        "results": [
+            {"title": h.get("title", ""), "url": h.get("href", ""), "snippet": h.get("body", "")}
+            for h in hits
+        ]
+    }
+
+
+def register_web_search(reg: ToolRegistry) -> None:
+    reg.register(
+        ToolSpec(
+            name="web_search",
+            description="Search the web and return titles, URLs and snippets",
+            input_model=WebSearchIn,
+            output_model=WebSearchOut,
+            func=_web_search,
+            allowed_specialists=[Specialist.RESEARCH],
+            rate_limit_per_min=10,
+        )
+    )
