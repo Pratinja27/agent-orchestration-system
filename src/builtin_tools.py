@@ -110,3 +110,54 @@ def register_web_search(reg: ToolRegistry) -> None:
             rate_limit_per_min=10,
         )
     )
+
+
+
+import subprocess
+import sys
+
+
+class CodeExecIn(BaseModel):
+    code: str
+    timeout_s: int = 10
+
+
+class CodeExecOut(BaseModel):
+    stdout: str
+    stderr: str
+    exit_code: int
+
+
+def _code_exec(i: CodeExecIn) -> dict:
+    WORKSPACE.mkdir(parents=True, exist_ok=True)
+    safe_env = {"PATH": "", "SYSTEMROOT": __import__("os").environ.get("SYSTEMROOT", "")}
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-I", "-c", i.code],
+            cwd=WORKSPACE,
+            env=safe_env,
+            capture_output=True,
+            text=True,
+            timeout=min(i.timeout_s, 30),
+        )
+        return {
+            "stdout": proc.stdout[:5000],
+            "stderr": proc.stderr[:5000],
+            "exit_code": proc.returncode,
+        }
+    except subprocess.TimeoutExpired:
+        return {"stdout": "", "stderr": "Execution timed out", "exit_code": -1}
+
+
+def register_code_exec(reg: ToolRegistry) -> None:
+    reg.register(
+        ToolSpec(
+            name="code_exec",
+            description="Run Python code in a sandboxed subprocess and return stdout/stderr",
+            input_model=CodeExecIn,
+            output_model=CodeExecOut,
+            func=_code_exec,
+            allowed_specialists=[Specialist.CODE_EXECUTION, Specialist.DATA_ANALYSIS],
+            rate_limit_per_min=20,
+        )
+    )
