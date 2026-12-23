@@ -15,11 +15,14 @@ Project 15: Agent Orchestration System (LangGraph, tools, memory, human-in-the-l
 - `gemini-2.5-flash` is blocked for new users (404). Do not use.
 - UI: Streamlit.
 - Key stored in `.env` (git-ignored). `.env.example` is committed.
-
 ## Completed
-- Repo cloned, venv created, .gitignore, .env.example
-- Core deps installed: langgraph, langchain-google-genai, google-genai, pydantic, python-dotenv
-- Gemini connection verified for both models
+- Repo, venv, .gitignore, .env.example, Gemini key verified
+- `src/llm.py`: LLMClient with role routing + retries
+- `src/schemas.py`: ExecutionPlan with cycle validation
+- `src/supervisor.py`: create_plan (task decomposition)
+- `src/tools.py`: ToolRegistry (permissions, rate limits, call logs)
+- `src/builtin_tools.py`: file_read/file_write, web_search, code_exec, db_query, api_call + build_default_registry()
+- 20 tests passing
 
 ## Next step
-Phase 1: build the LLM provider abstraction (`src/llm.py`) with retries for free-tier 429 errors.
+Build specialist agents (`src/specialists.py`) that use the registry via a tool-calling loop.

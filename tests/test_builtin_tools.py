@@ -110,3 +110,11 @@ def test_api_writing_specialist_denied():
         "api_call", Specialist.WRITING, url="https://api.github.com"
     )
     assert not log.success
+
+
+def test_default_registry_has_all_tools():
+    reg = builtin_tools.build_default_registry()
+    names = {t.name for s in Specialist for t in reg.tools_for(s)}
+    assert names == {
+        "file_read", "file_write", "web_search", "code_exec", "db_query", "api_call",
+    }

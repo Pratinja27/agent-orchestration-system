@@ -278,3 +278,13 @@ def register_api_call(reg: ToolRegistry) -> None:
             rate_limit_per_min=20,
         )
     )
+
+
+def build_default_registry() -> ToolRegistry:
+    reg = ToolRegistry()
+    register_file_tools(reg)
+    register_web_search(reg)
+    register_code_exec(reg)
+    register_db_query(reg)
+    register_api_call(reg)
+    return reg
