@@ -206,3 +206,75 @@ def register_db_query(reg: ToolRegistry) -> None:
             rate_limit_per_min=30,
         )
     )
+
+
+import ipaddress
+import socket
+from typing import Literal
+from urllib.parse import urlparse
+
+import httpx
+
+
+class APICallIn(BaseModel):
+    url: str
+    method: Literal["GET", "POST"] = "GET"
+    json_body: dict | None = None
+    headers: dict[str, str] = {}
+
+
+class APICallOut(BaseModel):
+    status_code: int
+    content_type: str
+    body: str
+
+
+def _check_public_url(url: str) -> None:
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise PermissionError("Only http/https URLs are allowed")
+    try:
+        infos = socket.getaddrinfo(parsed.hostname, None)
+    except socket.gaierror:
+        raise ValueError(f"Cannot resolve host '{parsed.hostname}'")
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0])
+        if (
+            ip.is_private
+            or ip.is_loopback
+            or ip.is_link_local
+            or ip.is_reserved
+            or ip.is_multicast
+        ):
+            raise PermissionError("Requests to private/local addresses are blocked")
+
+
+def _api_call(i: APICallIn) -> dict:
+    _check_public_url(i.url)
+    resp = httpx.request(
+        i.method,
+        i.url,
+        json=i.json_body,
+        headers=i.headers,
+        timeout=15,
+        follow_redirects=False,
+    )
+    return {
+        "status_code": resp.status_code,
+        "content_type": resp.headers.get("content-type", ""),
+        "body": resp.text[:5000],
+    }
+
+
+def register_api_call(reg: ToolRegistry) -> None:
+    reg.register(
+        ToolSpec(
+            name="api_call",
+            description="Make an HTTP GET/POST request to a public API and return the response",
+            input_model=APICallIn,
+            output_model=APICallOut,
+            func=_api_call,
+            allowed_specialists=[Specialist.RESEARCH, Specialist.DATA_ANALYSIS],
+            rate_limit_per_min=20,
+        )
+    )

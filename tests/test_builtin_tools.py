@@ -86,3 +86,27 @@ def test_db_missing_file(tmp_path, monkeypatch):
     r = ToolRegistry()
     builtin_tools.register_db_query(r)
     assert not r.call("db_query", Specialist.DATA_ANALYSIS, sql="SELECT 1").success
+
+def _api_registry():
+    r = ToolRegistry()
+    builtin_tools.register_api_call(r)
+    return r
+
+
+def test_api_blocks_localhost():
+    log = _api_registry().call(
+        "api_call", Specialist.RESEARCH, url="http://127.0.0.1:8000/x"
+    )
+    assert not log.success and "PermissionError" in log.error
+
+
+def test_api_blocks_non_http_scheme():
+    log = _api_registry().call("api_call", Specialist.RESEARCH, url="file:///etc/passwd")
+    assert not log.success and "PermissionError" in log.error
+
+
+def test_api_writing_specialist_denied():
+    log = _api_registry().call(
+        "api_call", Specialist.WRITING, url="https://api.github.com"
+    )
+    assert not log.success
