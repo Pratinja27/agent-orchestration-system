@@ -17,12 +17,18 @@ Project 15: Agent Orchestration System (LangGraph, tools, memory, human-in-the-l
 - Key stored in `.env` (git-ignored). `.env.example` is committed.
 ## Completed
 - Repo, venv, .gitignore, .env.example, Gemini key verified
-- `src/llm.py`: LLMClient with role routing + retries
+- `src/llm.py`: LLMClient with role routing, retries, model fallback chain
 - `src/schemas.py`: ExecutionPlan with cycle validation
 - `src/supervisor.py`: create_plan (task decomposition)
-- `src/tools.py`: ToolRegistry (permissions, rate limits, call logs)
-- `src/builtin_tools.py`: file_read/file_write, web_search, code_exec, db_query, api_call + build_default_registry()
-- 20 tests passing
+- `src/tools.py` + `src/builtin_tools.py`: registry + 6 tools (file r/w, web search, code exec, db query, api call)
+- `src/specialists.py`: tool-calling loop
+- `src/reviewer.py`: structured verdicts, fail-safe
+- `src/graph.py`: LangGraph (plan, parallel execute, review, synthesize, escalate stub)
+- `run_demo.py`: live end-to-end run verified
+- 32 tests passing
+
+## Notes
+- Free tier often returns 503 on gemini-3.5-flash; fallback chain handles it.
 
 ## Next step
-Build specialist agents (`src/specialists.py`) that use the registry via a tool-calling loop.
+Phase 2: memory system. Start with Redis short-term working memory (`src/memory/working.py`).
